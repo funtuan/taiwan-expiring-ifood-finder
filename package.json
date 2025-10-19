@@ -1,0 +1,16 @@
+{
+  "name": "taiwan-expiring-ifood-finder",
+  "version": "1.0.0",
+  "description": "Cloudflare Worker API for Taiwan convenience store near-expiry food search",
+  "main": "src/index.js",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "keywords": ["cloudflare", "worker", "7-11", "familymart", "taiwan"],
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "wrangler": "^3.0.0"
+  }
+}

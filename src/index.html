@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>台灣便利商店即期食品地圖</title>
+    
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    
+    <!-- Wired.js -->
+    <script type="module" src="https://unpkg.com/wired-elements@latest?module"></script>
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Comic Sans MS', 'Chalkboard SE', 'Arial', sans-serif;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            background: #fffef9;
+        }
+
+        header {
+            background: #fff9e6;
+            color: #2d3748;
+            padding: 1.5rem 2rem;
+            border-bottom: 3px solid #333;
+            position: relative;
+        }
+
+        header::after {
+            content: '';
+            position: absolute;
+            bottom: -3px;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: repeating-linear-gradient(
+                90deg,
+                #333 0px,
+                #333 10px,
+                transparent 10px,
+                transparent 20px
+            );
+        }
+
+        h1 {
+            font-size: 1.8rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            text-shadow: 2px 2px 0px rgba(0,0,0,0.1);
+        }
+
+        .subtitle {
+            font-size: 1rem;
+            opacity: 0.8;
+        }
+
+        .controls {
+            background: #fffef9;
+            padding: 1.5rem 2rem;
+            border-bottom: 3px solid #333;
+            display: flex;
+            gap: 1.5rem;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .control-group {
+            display: flex;
+            align-items: center;
+            gap: 0.8rem;
+        }
+
+        label {
+            font-size: 1rem;
+            font-weight: 600;
+            color: #2d3748;
+        }
+
+        wired-combo {
+            min-width: 120px;
+        }
+
+        wired-button {
+            cursor: pointer;
+            font-family: 'Comic Sans MS', 'Chalkboard SE', 'Arial', sans-serif;
+        }
+
+        wired-button[disabled] {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .main-content {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        #map {
+            flex: 1;
+            height: 100%;
+            border: 3px solid #333;
+            margin: 0.5rem;
+        }
+
+        .sidebar {
+            width: 420px;
+            background: #fffef9;
+            border-left: 3px solid #333;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .sidebar-header {
+            padding: 1.5rem;
+            background: #fff9e6;
+            border-bottom: 3px solid #333;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        .sidebar-title {
+            font-size: 1.3rem;
+            font-weight: 700;
+            color: #2d3748;
+            margin-bottom: 0.8rem;
+            text-shadow: 1px 1px 0px rgba(0,0,0,0.1);
+        }
+
+        .store-count {
+            font-size: 1rem;
+            color: #4a5568;
+            font-weight: 500;
+        }
+
+        .store-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 0.5rem;
+        }
+
+        .store-item {
+            margin-bottom: 1rem;
+            cursor: pointer;
+        }
+
+        .store-item wired-card {
+            padding: 1rem;
+            background: #fff;
+        }
+
+        .store-item:hover wired-card {
+            background: #fffacd;
+        }
+
+        .store-item.active wired-card {
+            background: #e6f7ff;
+        }
+
+        .store-name {
+            font-weight: 700;
+            color: #2d3748;
+            margin-bottom: 0.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 1.1rem;
+        }
+
+        .google-map-link {
+            display: inline-block;
+            padding: 0.4rem 0.8rem;
+            background: #4285f4;
+            color: white;
+            text-decoration: none;
+            border: 2px solid #333;
+            font-weight: 600;
+            font-size: 0.85rem;
+            margin-bottom: 0.8rem;
+            transition: background 0.2s;
+        }
+
+        .google-map-link:hover {
+            background: #357ae8;
+        }
+
+        .store-brand {
+            display: inline-block;
+            padding: 0.3rem 0.7rem;
+            border: 2px solid #333;
+            font-size: 0.75rem;
+            font-weight: 700;
+            background: #fff;
+            transform: rotate(-2deg);
+        }
+
+        .brand-711 {
+            background: #ffedd5;
+            color: #c2410c;
+        }
+
+        .brand-family {
+            background: #dbeafe;
+            color: #1e40af;
+        }
+
+        .store-distance {
+            font-size: 0.95rem;
+            color: #4a5568;
+            margin-bottom: 0.8rem;
+            font-weight: 500;
+        }
+
+        .location-warning {
+            font-size: 0.85rem;
+            color: #c2410c;
+            margin-bottom: 0.8rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 0.3rem;
+        }
+
+        .store-products {
+            margin-top: 0.8rem;
+        }
+
+        .product-item {
+            padding: 0.7rem;
+            background: #fffef9;
+            border: 2px solid #333;
+            margin-bottom: 0.5rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.9rem;
+            transform: rotate(0.5deg);
+        }
+
+        .product-item:nth-child(even) {
+            transform: rotate(-0.5deg);
+        }
+
+        .product-name {
+            color: #2d3748;
+            flex: 1;
+            font-weight: 500;
+        }
+
+        .product-qty {
+            background: #ffd700;
+            color: #333;
+            padding: 0.3rem 0.7rem;
+            border: 2px solid #333;
+            font-size: 0.8rem;
+            font-weight: 700;
+        }
+
+        .no-products {
+            color: #718096;
+            font-size: 0.95rem;
+            font-style: italic;
+            font-weight: 500;
+        }
+
+        .loading {
+            padding: 2rem;
+            text-align: center;
+            color: #4a5568;
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 30px;
+            height: 30px;
+            border: 4px solid #333;
+            border-top-color: transparent;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .error {
+            padding: 1.5rem;
+            background: #fff5f5;
+            color: #c53030;
+            border: 3px solid #c53030;
+            margin: 1rem;
+            font-weight: 600;
+        }
+
+        .empty-state {
+            padding: 3rem 2rem;
+            text-align: center;
+            color: #4a5568;
+        }
+
+        .empty-state-icon {
+            font-size: 4rem;
+            margin-bottom: 1.5rem;
+            filter: grayscale(0.3);
+        }
+
+        .empty-state div {
+            font-size: 1.1rem;
+            font-weight: 500;
+        }
+
+        /* Custom Leaflet popup styles */
+        .custom-popup .leaflet-popup-content-wrapper {
+            border-radius: 8px;
+            padding: 0;
+        }
+
+        .popup-content {
+            padding: 1rem;
+            min-width: 200px;
+        }
+
+        .popup-store-name {
+            font-weight: 600;
+            color: #2d3748;
+            margin-bottom: 0.5rem;
+        }
+
+        .popup-distance {
+            font-size: 0.85rem;
+            color: #718096;
+            margin-bottom: 0.5rem;
+        }
+
+        .popup-products {
+            margin-top: 0.5rem;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .sidebar {
+                position: absolute;
+                right: -400px;
+                top: 0;
+                bottom: 0;
+                z-index: 1000;
+                box-shadow: -2px 0 10px rgba(0,0,0,0.1);
+                transition: right 0.3s;
+            }
+
+            .sidebar.open {
+                right: 0;
+            }
+
+            .controls {
+                padding: 0.5rem 1rem;
+            }
+
+            .control-group {
+                width: 100%;
+            }
+
+            select, input {
+                flex: 1;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>🏪 台灣便利商店即期食品地圖</h1>
+        <div class="subtitle">查找附近的 7-11 和全家便利商店即期食品</div>
+        <div class="subtitle" style="margin-top: 0.5rem; color: #c2410c; font-weight: 600;">
+            ⚠️ 7-11 地點為估算位置，前往時請以 Google Map 搜尋為準
+        </div>
+    </header>
+
+    <div class="controls">
+        <div class="control-group">
+            <label for="distance">🔍 搜尋範圍：</label>
+            <wired-combo id="distance" selected="3">
+                <wired-item value="1">1 公里</wired-item>
+                <wired-item value="3" selected>3 公里</wired-item>
+                <wired-item value="5">5 公里</wired-item>
+                <wired-item value="7">7 公里</wired-item>
+                <wired-item value="10">10 公里</wired-item>
+            </wired-combo>
+        </div>
+
+        <wired-button id="locateBtn" elevation="3">📍 使用目前位置</wired-button>
+        <wired-button id="searchBtn" disabled elevation="2">🔍 搜尋</wired-button>
+
+        <div class="control-group" style="margin-left: auto;">
+            <span id="statusText" style="font-size: 1rem; color: #4a5568; font-weight: 500;"></span>
+        </div>
+    </div>
+
+    <div class="main-content">
+        <div id="map"></div>
+        
+        <div class="sidebar">
+            <div class="sidebar-header">
+                <div class="sidebar-title" id="sidebarTitle">附近店家</div>
+                <div class="store-count" id="storeCount">請點擊「使用目前位置」開始搜尋</div>
+            </div>
+            <div class="store-list" id="storeList">
+                <div class="empty-state">
+                    <div class="empty-state-icon">🗺️</div>
+                    <div>點擊上方按鈕開始搜尋附近的便利商店</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <script>
+        // 全域變數
+        let map;
+        let userMarker;
+        let storeMarkers = [];
+        let currentLat = null;
+        let currentLng = null;
+        let currentStores = [];
+        let isSearching = false;
+        let storeDataMap = new Map(); // 儲存店家完整資料
+
+        // API 端點
+        const API_BASE = window.location.origin;
+        
+        // 初始化地圖
+        function initMap() {
+            map = L.map('map').setView([25.0330, 121.5654], 13);
+            
+            // 使用 OpenStreetMap
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+                maxZoom: 19
+            }).addTo(map);
+        }
+
+        // 取得使用者位置
+        function getUserLocation() {
+            const locateBtn = document.getElementById('locateBtn');
+            const statusText = document.getElementById('statusText');
+            
+            if (!navigator.geolocation) {
+                alert('您的瀏覽器不支援定位功能');
+                return;
+            }
+
+            locateBtn.disabled = true;
+            statusText.textContent = '正在取得位置...';
+
+            navigator.geolocation.getCurrentPosition(
+                (position) => {
+                    currentLat = position.coords.latitude;
+                    currentLng = position.coords.longitude;
+                    
+                    // 更新地圖中心
+                    map.setView([currentLat, currentLng], 15);
+                    
+                    // 加入使用者位置標記
+                    if (userMarker) {
+                        map.removeLayer(userMarker);
+                    }
+                    
+                    userMarker = L.marker([currentLat, currentLng], {
+                        icon: L.divIcon({
+                            className: 'user-location-marker',
+                            html: '<div style="background: #3b82f6; width: 20px; height: 20px; border-radius: 50%; border: 3px solid white; box-shadow: 0 0 10px rgba(0,0,0,0.3);"></div>',
+                            iconSize: [20, 20]
+                        })
+                    }).addTo(map);
+                    
+                    userMarker.bindPopup('📍 您的位置').openPopup();
+                    
+                    locateBtn.disabled = false;
+                    document.getElementById('searchBtn').disabled = false;
+                    statusText.textContent = '定位成功！點擊搜尋按鈕開始查詢';
+                },
+                (error) => {
+                    console.error('定位失敗:', error);
+                    alert('無法取得位置：' + error.message);
+                    locateBtn.disabled = false;
+                    statusText.textContent = '定位失敗';
+                }
+            );
+        }
+
+        // 搜尋附近店家
+        async function searchNearbyStores() {
+            if (!currentLat || !currentLng) {
+                alert('請先取得位置');
+                return;
+            }
+
+            if (isSearching) {
+                return; // 避免重複搜尋
+            }
+
+            isSearching = true;
+            const distanceCombo = document.getElementById('distance');
+            // 從 wired-combo 取得選中的值，預設 3 公里
+            let distance = '3';
+            if (distanceCombo.value && distanceCombo.value.value) {
+                distance = distanceCombo.value.value;
+            }
+            const statusText = document.getElementById('statusText');
+            const storeList = document.getElementById('storeList');
+            const sidebarTitle = document.getElementById('sidebarTitle');
+            const searchBtn = document.getElementById('searchBtn');
+            
+            searchBtn.disabled = true;
+            statusText.textContent = '搜尋中...';
+            storeList.innerHTML = '<div class="loading"><div class="spinner"></div><div style="margin-top: 1rem;">正在搜尋附近店家...</div></div>';
+            
+            // 清除舊的標記
+            storeMarkers.forEach(marker => map.removeLayer(marker));
+            storeMarkers = [];
+            storeDataMap.clear();
+
+            // 使用地圖中心點作為搜尋座標
+            const center = map.getCenter();
+            const searchLat = center.lat;
+            const searchLng = center.lng;
+
+            try {
+                const response = await fetch(`${API_BASE}/api/search?lat=${searchLat}&lng=${searchLng}&distance=${distance}`);
+                const data = await response.json();
+                
+                if (data.success && data.data) {
+                    currentStores = data.data;
+                    sidebarTitle.textContent = '附近店家';
+                    displayStores(data.data);
+                    addStoreMarkers(data.data);
+                    statusText.textContent = `找到 ${data.data.length} 個結果`;
+                } else {
+                    throw new Error(data.error || '搜尋失敗');
+                }
+            } catch (error) {
+                console.error('搜尋錯誤:', error);
+                storeList.innerHTML = `<div class="error">搜尋失敗: ${error.message}</div>`;
+                statusText.textContent = '搜尋失敗';
+            } finally {
+                searchBtn.disabled = false;
+                isSearching = false;
+            }
+        }
+
+        // 顯示店家列表
+        function displayStores(stores) {
+            const storeList = document.getElementById('storeList');
+            const storeCount = document.getElementById('storeCount');
+            
+            if (stores.length === 0) {
+                storeList.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon">🤷</div>
+                        <div>附近沒有找到即期食品</div>
+                    </div>
+                `;
+                storeCount.textContent = '找不到店家';
+                return;
+            }
+
+            // 依店家分組
+            const storeMap = new Map();
+            stores.forEach(item => {
+                if (!storeMap.has(item.store)) {
+                    storeMap.set(item.store, {
+                        name: item.store,
+                        distance: item.distance,
+                        distanceText: item.distanceText,
+                        brand: item.brand,
+                        latitude: item.latitude,
+                        longitude: item.longitude,
+                        products: []
+                    });
+                }
+                
+                if (item.product !== '即期品 0 項') {
+                    storeMap.get(item.store).products.push({
+                        name: item.product,
+                        quantity: item.quantity
+                    });
+                }
+            });
+
+            const uniqueStores = Array.from(storeMap.values());
+            storeCount.textContent = `共找到 ${uniqueStores.length} 間店家`;
+
+            storeList.innerHTML = uniqueStores.map((store, index) => {
+                // 使用店家實際座標或當前搜尋位置
+                const lat = store.latitude || currentLat;
+                const lng = store.longitude || currentLng;
+                const distanceCombo = document.getElementById('distance');
+                const distance = distanceCombo.value?.value || '3';
+                
+                // Google Map 搜尋店名，並在附近顯示（使用 query 和 center 參數）
+                const googleMapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(store.name)}&center=${lat},${lng}&zoom=15`;
+                const is711 = store.brand === '7-11';
+                
+                return `
+                <div class="store-item" data-index="${index}" onclick="focusStore(${index})">
+                    <wired-card elevation="2">
+                        <div class="store-name">
+                            <span>${store.name}</span>
+                            <span class="store-brand brand-${is711 ? '711' : 'family'}">${store.brand}</span>
+                        </div>
+                        <a href="${googleMapUrl}" target="_blank" class="google-map-link" onclick="event.stopPropagation()">
+                            �️ 在 Google Map 中開啟
+                        </a>
+                        ${is711 ? '<div class="location-warning">⚠️ 地點為估算位置，可能有偏差</div>' : ''}
+                        <div class="store-distance">📍 ${store.distanceText}</div>
+                        <div class="store-products">
+                            ${store.products.length > 0 
+                                ? store.products.map(product => `
+                                    <div class="product-item">
+                                        <span class="product-name">${product.name}</span>
+                                        <span class="product-qty">x${product.quantity}</span>
+                                    </div>
+                                `).join('')
+                                : '<div class="no-products">目前無即期食品</div>'
+                            }
+                        </div>
+                    </wired-card>
+                </div>
+            `}).join('');
+        }
+
+        // 在地圖上加入店家標記
+        function addStoreMarkers(stores) {
+            // 依店家分組並取得第一筆的座標資訊
+            const storeMap = new Map();
+            stores.forEach((item, idx) => {
+                if (!storeMap.has(item.store)) {
+                    let lat, lng;
+                    
+                    // 優先使用 API 回傳的真實座標（全家有提供）
+                    if (item.latitude && item.longitude) {
+                        lat = item.latitude;
+                        lng = item.longitude;
+                    } else {
+                        // 7-11 沒有座標，用距離和角度估算位置
+                        const angle = (idx * 137.5) * Math.PI / 180; // 黃金角分布
+                        const distanceKm = item.distance / 1000;
+                        lat = currentLat + (distanceKm / 111) * Math.cos(angle);
+                        lng = currentLng + (distanceKm / (111 * Math.cos(currentLat * Math.PI / 180))) * Math.sin(angle);
+                    }
+                    
+                    storeMap.set(item.store, {
+                        ...item,
+                        lat: lat,
+                        lng: lng,
+                        products: []
+                    });
+                }
+                
+                if (item.product !== '即期品 0 項') {
+                    storeMap.get(item.store).products.push({
+                        name: item.product,
+                        quantity: item.quantity
+                    });
+                }
+            });
+
+            let markerIndex = 0;
+            storeMap.forEach((store) => {
+                const icon = L.divIcon({
+                    className: 'store-marker',
+                    html: `<div style="
+                        background: ${store.brand === '7-11' ? '#ff6b35' : '#4a90e2'};
+                        color: white;
+                        width: 30px;
+                        height: 30px;
+                        border-radius: 50%;
+                        display: flex;
+                        align-items: center;
+                        justify-content: center;
+                        font-weight: bold;
+                        font-size: 14px;
+                        border: 2px solid white;
+                        box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+                        cursor: pointer;
+                    ">${store.brand === '7-11' ? '7' : 'F'}</div>`,
+                    iconSize: [30, 30]
+                });
+
+                const marker = L.marker([store.lat, store.lng], { icon })
+                    .addTo(map);
+
+                // 儲存店家完整資料
+                const storeKey = store.store;
+                storeDataMap.set(storeKey, {
+                    name: store.store,
+                    distance: store.distance,
+                    distanceText: store.distanceText,
+                    brand: store.brand,
+                    latitude: store.lat,
+                    longitude: store.lng,
+                    products: store.products
+                });
+
+                // 點擊標記時顯示該店家詳細資料
+                marker.on('click', function() {
+                    showStoreDetail(storeKey);
+                });
+
+                storeMarkers.push(marker);
+                markerIndex++;
+            });
+        }
+
+        // 顯示單一店家詳細資料
+        function showStoreDetail(storeKey) {
+            const store = storeDataMap.get(storeKey);
+            if (!store) return;
+
+            const sidebarTitle = document.getElementById('sidebarTitle');
+            const storeCount = document.getElementById('storeCount');
+            const storeList = document.getElementById('storeList');
+            
+            // 使用店家實際座標或當前搜尋位置
+            const lat = store.latitude || currentLat;
+            const lng = store.longitude || currentLng;
+            const distanceCombo = document.getElementById('distance');
+            const distance = distanceCombo.value?.value || '3';
+            
+            const googleMapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(store.name)}&center=${lat},${lng}&zoom=15`;
+            const is711 = store.brand === '7-11';
+
+            sidebarTitle.textContent = store.name;
+            storeCount.textContent = `📍 ${store.distanceText}`;
+
+            storeList.innerHTML = `
+                <div style="padding: 1rem;">
+                    <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 1rem;">
+                        <span class="store-brand brand-${is711 ? '711' : 'family'}">${store.brand}</span>
+                        <wired-button onclick="showAllStores()" style="margin-left: auto;">← 返回列表</wired-button>
+                    </div>
+                    <a href="${googleMapUrl}" target="_blank" class="google-map-link" style="display: inline-block; margin-bottom: 1rem;">
+                        🗺️ 在 Google Map 中開啟
+                    </a>
+                    ${is711 ? '<div class="location-warning" style="margin-bottom: 1rem;">⚠️ 地點為估算位置，前往時請以 Google Map 為準</div>' : ''}
+                    ${store.products.length > 0 
+                        ? `<div style="font-weight: 700; margin-bottom: 1rem; color: #2d3748; font-size: 1.1rem;">🛒 即期商品 (${store.products.length})</div>
+                           ${store.products.map(product => `
+                            <div class="product-item" style="margin-bottom: 0.7rem;">
+                                <span class="product-name">${product.name}</span>
+                                <span class="product-qty">x${product.quantity}</span>
+                            </div>
+                        `).join('')}`
+                        : '<div class="no-products">目前無即期食品</div>'
+                    }
+                </div>
+            `;
+        }
+
+        // 返回顯示所有店家列表
+        function showAllStores() {
+            const sidebarTitle = document.getElementById('sidebarTitle');
+            sidebarTitle.textContent = '附近店家';
+            displayStores(currentStores);
+        }
+
+        // 聚焦特定店家
+        function focusStore(index) {
+            if (storeMarkers[index]) {
+                map.setView(storeMarkers[index].getLatLng(), 17);
+                storeMarkers[index].openPopup();
+                
+                // 更新側邊欄樣式
+                document.querySelectorAll('.store-item').forEach((item, i) => {
+                    item.classList.toggle('active', i === index);
+                });
+            }
+        }
+
+        // 初始化
+        initMap();
+        
+        // 等待 Web Components 載入完成
+        customElements.whenDefined('wired-combo').then(() => {
+            const distanceCombo = document.getElementById('distance');
+            // 確保預設選中 3 公里
+            setTimeout(() => {
+                distanceCombo.selected = '3';
+            }, 100);
+        });
+
+        // 事件監聽
+        document.getElementById('locateBtn').addEventListener('click', getUserLocation);
+        document.getElementById('searchBtn').addEventListener('click', searchNearbyStores);
+    </script>
+</body>
+</html>
